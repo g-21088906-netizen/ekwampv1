@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Borang Akuan Penerimaan — KWAMP / BAP</title>
+<style>
+:root{
+--bg:#f6f9ff; --card:#fff; --ink:#0b1b2b; --muted:#667085;
+--line:#e6eef8; --accent:#2563eb; --accent-ink:#fff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial}
+header{position:sticky;top:0;z-index:5;background:linear-gradient(180deg,#fff, #f6f9ff);
+border-bottom:1px solid var(--line);padding:12px}
+h1{font-size:18px;margin:0 0 4px 0}
+.sub{color:var(--muted);font-size:12px}
+.container{max-width:1080px;margin:14px auto;padding:0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;box-shadow:0 8px 22px rgba(10,45,90,.06)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px}
+input,select,textarea,button{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+input[type="date"],input[type="time"]{padding:7px 10px}
+textarea{min-height:60px}
+.btn{cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.ghost{background:transparent}
+.chip{background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 10px}
+.kpi{display:flex;gap:12px;align-items:center}
+.kpi .v{font-weight:700}
+.tablewrap{border:1px solid var(--line);border-radius:10px;overflow:auto;background:#fff}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:nowrap}
+th{font-size:12px;text-transform:uppercase;color:var(--muted);background:#f1f5ff}
+td.sig{height:36px}
+tfoot td{font-weight:700;background:#fafcff}
+.badge{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:2px 8px;color:var(--muted)}
+.note{font-size:12px;color:var(--muted)}
+/* PRINT */
+@media print{
+header,.no-print{display:none !important}
+body{background:#fff}
+.container{max-width:none;margin:0;padding:0}
+.card{box-shadow:none;border:1px solid #ddd;border-radius:10px;margin:8px 0}
+th,td{border-color:#ddd}
+.page-break{page-break-before:always}
+.tight td{padding:6px}
+}
+</style>
+</head>
+<body>
+<header>
+<h1>Borang Akuan Penerimaan — <span id="hdrProgram">KWAMP / BAP</span></h1>
+<div class="sub">Cetak untuk tandatangan penerima. Sokong import CSV • carian • penapis kelas • jumlah automatik.</div>
+</header>
+
+<main class="container">
+
+<!-- META -->
+<section class="card">
+<div class="row">
+<label>Program
+<select id="program">
+<option>KWAMP</option>
+<option>BAP</option>
+</select>
+</label>
+<label>Tahun <input id="tahun" type="number" min="2020" value=""></label>
+<label>Fasa/Bulan <input id="fasa" placeholder="Contoh: Fasa 1 / Januari"></label>
+<label>Tarikh Agihan <input id="tarikh" type="date"></label>
+<label>Nama Sekolah <input id="sekolah" placeholder="Contoh: SK Contoh Maju"></label>
+<label>Kod Sekolah <input id="kod" placeholder="ABC1234"></label>
+<label>No. Rujukan <input id="ruj" placeholder="(jika ada)"></label>
+</div>
+<div class="row" style="margin-top:6px">
+<label>Pegawai / PK HEM <input id="pegawai" placeholder="Nama pegawai penyelaras"></label>
+<label>Catatan Umum
+<input id="nota" placeholder="Opsyen: cara agihan / lokasi / lain-lain">
+</label>
+<span class="badge">Data kekal di pelayar (localStorage)</span>
+</div>
+</section>
+
+<!-- DATA TOOLS -->
+<section class="card no-print">
+<div class="row" style="justify-content:space-between;align-items:center">
+<div class="row">
+<label class="chip">Import CSV <input type="file" id="file" accept=".csv"></label>
+<button class="btn" id="dlTpl">Muat Turun Templat CSV</button>
+<button class="btn" id="addRow">+ Tambah Baris</button>
+<button class="btn" id="clear">Kosongkan</button>
+</div>
+<div class="row">
+<input id="cari" class="chip" placeholder="Cari nama / KP / akaun…">
+<select id="filterKelas" class="chip"></select>
+<button class="btn primary" id="print">Cetak</button>
+</div>
+</div>
+<div class="note">CSV disokong (case-insensitive): NAMA,KELAS,NO_KP,AKAUN,AMAUN (RM),TARIKH (opsyen),CATATAN (opsyen),LAYAK (Ya/Tidak)</div>
+</section>
+
+<!-- TABLE -->
+<section class="card">
+<div class="tablewrap">
+<table id="tbl" class="tight">
+<thead>
+<tr>
+<th>Bil</th>
+<th>Nama Murid</th>
+<th>Kelas</th>
+<th>No. KP / MyKid</th>
+<th>No. Akaun</th>
+<th>Amaun (RM)</th>
+<th>Tarikh Terima</th>
+<th>Tandatangan Penerima</th>
+<th>Catatan</th>
+</tr>
+</thead>
+<tbody></tbody>
+<tfoot>
+<tr>
+<td colspan="5">Jumlah Penerima Tersenarai</td>
+<td id="sumAmaun">RM 0.00</td>
+<td colspan="3" id="sumBil">0 murid</td>
+</tr>
+</tfoot>
+</table>
+</div>
+</section>
+
+<!-- PERAKUAN -->
+<section class="card">
+<h3 style="margin:0 0 6px">Perakuan / Pengesahan</h3>
+<p style="margin:6px 0 10px">
+Saya mengesahkan bahawa maklumat penerima bagi program <b id="txtProgram">KWAMP</b> tahun <b id="txtTahun">—</b>
+(fasa/bulan: <b id="txtFasa">—</b>) adalah benar, dan bayaran/kemudahan telah diagihkan kepada penerima seperti senarai di atas.
+</p>
+<div class="row" style="gap:20px">
+<div style="flex:1">
+<div>Disahkan oleh,</div>
+<div style="height:70px;border:1px dashed var(--line);border-radius:8px;margin:6px 0 10px"></div>
+<div><b id="txtPegawai">____________________</b></div>
+<div>PK HEM / Penyelaras Program</div>
+<div><span id="txtSekolah">____________________</span> (<span id="txtKod">_____</span>)</div>
+<div>Tarikh: <span id="txtTarikh">____/____/____</span></div>
+</div>
+<div style="flex:1">
+<div>Disahkan,</div>
+<div style="height:70px;border:1px dashed var(--line);border-radius:8px;margin:6px 0 10px"></div>
+<div><b>Guru Besar / Pengetua</b></div>
+<div>Nama: ____________________</div>
+<div>Tarikh: ____/____/____</div>
+</div>
+</div>
+</section>
+
+<footer class="card">
+<div class="row kpi">
+<span class="badge">Status</span>
+<div>Layak: <b id="kpiLayak">0</b> • Tidak Layak: <b id="kpiTakLayak">0</b> • Tersenarai: <b id="kpiTotal">0</b></div>
+</div>
+<div class="note">Tip: Import senarai induk, kemudian tapis “Layak = Ya” untuk potong senarai penerima.</div>
+</footer>
+
+</main>
+
+<script>
+/* ===== Helper ===== */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const KEY="borang_akuan_kwamp_bap_v1";
+const money=v=>Number.isFinite(+v)?(+v).toFixed(2):"0.00";
+const toNum=v=>{let s=String(v||"").replace(/[^\d.,-]/g,"").replace(",",".");
+const n=parseFloat(s); return Number.isFinite(n)?n:0;}
+const canon = h => String(h||"").trim().toUpperCase();
+
+/* ===== State ===== */
+let rows = load() || []; // {nama,kelas,no_kp,akaun,amaun,tarikh,catatan,layak}
+hydrateMeta();
+
+/* ===== UI bindings ===== */
+$("#program").onchange = syncMeta;
+["#tahun","#fasa","#tarikh","#sekolah","#kod","#ruj","#pegawai","#nota"].forEach(s=>$(s).addEventListener('input',syncMeta));
+$("#print").onclick = ()=>window.print();
+$("#clear").onclick = ()=>{ if(confirm("Padam semua baris & meta?")){ rows=[]; save(); render(); } };
+$("#addRow").onclick = ()=>{ rows.push({}); save(); render(); };
+$("#cari").oninput = render;
+$("#filterKelas").onchange = render;
+$("#file").onchange = async e => {
+const f=e.target.files?.[0]; if(!f) return;
+const txt=await f.text();
+importCSV(txt);
+e.target.value="";
+};
+$("#dlTpl").onclick = downloadTemplate;
+
+/* ===== CSV ===== */
+function parseCSV(txt){
+txt = String(txt||"").replace(/^\uFEFF/,"");
+const lines = txt.split(/\r?\n/).filter(x=>x.trim().length);
+if(!lines.length) return {header:[],data:[]};
+// delimiter detect
+const first=lines[0]; const semi=(first.match(/;/g)||[]).length, tab=(first.match(/\t/g)||[]).length, comma=(first.match(/,/g)||[]).length;
+let d=','; if(semi>comma&&semi>=tab)d=';'; else if(tab>comma&&tab>=semi)d='\t';
+// split with quotes
+const split=(line)=>{
+const out=[]; let cur="", q=false;
+for(let i=0;i<line.length;i++){
+const c=line[i], n=line[i+1];
+if(c=='"'){ if(q && n=='"'){cur+='"'; i++;} else q=!q; }
+else if(c===d && !q){ out.push(cur); cur=""; }
+else cur+=c;
+} out.push(cur); return out.map(x=>x.trim());
+};
+const header = split(lines[0]).map(canon);
+const data = lines.slice(1).map(l=>{
+const cells = split(l);
+const o={}; header.forEach((h,i)=>o[h]=cells[i]??""); return o;
+});
+return {header,data};
+}
+
+function importCSV(txt){
+const {header,data} = parseCSV(txt);
+if(!data.length){ alert("CSV kosong / tidak sah."); return; }
+// map header
+const idx = (want)=> header.indexOf(want);
+const H = {
+NAMA: idx("NAMA"),
+KELAS: idx("KELAS"),
+NO_KP: idx("NO_KP"),
+AKAUN: idx("AKAUN"),
+AMAUN: idx("AMAUN"),
+TARIKH: idx("TARIKH"),
+CATATAN: idx("CATATAN"),
+LAYAK: header.indexOf("LAYAK")>-1? idx("LAYAK") : -1
+};
+const got = k => H[k]!==-1;
+
+const imported = data.map(r=> ({
+nama: got("NAMA")? r["NAMA"]:"",
+kelas: got("KELAS")? r["KELAS"]:"",
+no_kp: got("NO_KP")? r["NO_KP"]:"",
+akaun: got("AKAUN")? r["AKAUN"]:"",
+amaun: got("AMAUN")? toNum(r["AMAUN"]) : 0,
+tarikh: got("TARIKH")? r["TARIKH"]:"",
+catatan: got("CATATAN")? r["CATATAN"]:"",
+layak: got("LAYAK")? String(r["LAYAK"]).trim().toLowerCase() : "" // 'ya'/'tidak'/''
+}));
+
+// gabung (append) bukan ganti
+rows = rows.concat(imported);
+save();
+render();
+alert(`Import berjaya • ${imported.length} baris ditambah.`);
+}
+
+function downloadTemplate(){
+const head = ["NAMA","KELAS","NO_KP","AKAUN","AMAUN","TARIKH","CATATAN","LAYAK"];
+const demo = [
+["Ali Bin Abu","2 Marwah","050101-10-1234","123456789012","150.00","","","Ya"],
+["Aisyah Binti Ali","2 Safa","070202-10-5678","987654321098","150.00","","","Ya"],
+["Bara Anak Api","3 Marwah","—","—","0.00","","Contoh tidak layak","Tidak"]
+];
+const csv = [head.join(","), ...demo.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(","))].join("\n");
+const a=document.createElement('a');
+a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+a.download="templat_kwamp_bap.csv";
+a.click();
+URL.revokeObjectURL(a.href);
+}
+
+/* ===== Render ===== */
+function render(){
+// Penapis
+const q = ($("#cari").value||"").toLowerCase();
+const kelasSel = $("#filterKelas").value||"";
+
+// senarai unik kelas
+const unikKelas=[...new Set(rows.map(x=>x.kelas||"").filter(Boolean))].sort();
+$("#filterKelas").innerHTML = `<option value="">— Semua Kelas —</option>` + unikKelas.map(k=>`<option ${k===kelasSel?'selected':''}>${k}</option>`).join("");
+
+const tb=$("#tbl tbody"); tb.innerHTML="";
+
+// tapis ikut carian/kelas
+const filtered = rows.filter(r=>{
+const hay = [r.nama,r.kelas,r.no_kp,r.akaun].join(" ").toLowerCase();
+if(q && !hay.includes(q)) return false;
+if(kelasSel && (r.kelas||"")!==kelasSel) return false;
+return true;
+});
+
+// susun mengikut kelas > nama
+filtered.sort((a,b)=> (a.kelas||"").localeCompare(b.kelas||"") || (a.nama||"").localeCompare(b.nama||""));
+
+let total=0;
+filtered.forEach((r,i)=>{
+total += toNum(r.amaun||0);
+const tr=document.createElement('tr');
+tr.innerHTML = `
+<td>${i+1}</td>
+<td contenteditable="true" data-k="nama">${r.nama||""}</td>
+<td contenteditable="true" data-k="kelas">${r.kelas||""}</td>
+<td contenteditable="true" data-k="no_kp">${r.no_kp||""}</td>
+<td contenteditable="true" data-k="akaun">${r.akaun||""}</td>
+<td contenteditable="true" data-k="amaun" data-type="num">${money(r.amaun||0)}</td>
+<td contenteditable="true" data-k="tarikh">${r.tarikh||""}</td>
+<td class="sig"></td>
+<td contenteditable="true" data-k="catatan">${r.catatan||""}</td>
+`;
+// on edit: simpan balik ke rows (ikut indeks asal—cari melalui padanan unik nama+kelas+akaun+kp)
+[...tr.querySelectorAll('[contenteditable]')].forEach(cell=>{
+cell.addEventListener('blur',()=>{
+const key=cell.dataset.k;
+let val=cell.textContent.trim();
+if(cell.dataset.type==="num") val = toNum(val);
+// cari index dalam rows yang matching baris sekarang (fallback: guna susunan filtered)
+const orig = filtered[i];
+const idx = rows.indexOf(orig);
+if(idx>-1){ rows[idx][key]=val; save(); sumFooter(); }
+});
+});
+tb.appendChild(tr);
+});
+
+$("#sumAmaun").textContent = "RM "+money(total);
+$("#sumBil").textContent = `${filtered.length} murid`;
+
+// KPI layak
+const layak = rows.filter(r=>String(r.layak||"").toLowerCase()==="ya").length;
+const tlayak = rows.filter(r=>String(r.layak||"").toLowerCase()==="tidak").length;
+$("#kpiLayak").textContent = layak;
+$("#kpiTakLayak").textContent = tlayak;
+$("#kpiTotal").textContent = rows.length;
+
+// sync perakuan teks
+$("#txtProgram").textContent = $("#program").value;
+$("#txtTahun").textContent = $("#tahun").value || "—";
+$("#txtFasa").textContent = $("#fasa").value || "—";
+$("#txtPegawai").textContent = $("#pegawai").value || "____________________";
+$("#txtSekolah").textContent = $("#sekolah").value || "____________________";
+$("#txtKod").textContent = $("#kod").value || "_____";
+$("#txtTarikh").textContent = $("#tarikh").value || "____/____/____";
+$("#hdrProgram").textContent = $("#program").value;
+}
+
+function sumFooter(){
+// re-kira jumlah dari table semasa
+let sum=0;
+$("#tbl tbody").querySelectorAll('tr').forEach(tr=>{
+const n = tr.children[5]?.textContent||"0";
+sum += toNum(n);
+});
+$("#sumAmaun").textContent = "RM "+money(sum);
+}
+
+function save(){ localStorage.setItem(KEY, JSON.stringify({meta: getMeta(), rows})); }
+function load(){
+try{
+const o = JSON.parse(localStorage.getItem(KEY)||"");
+if(o?.meta) setMeta(o.meta);
+return o?.rows||[];
+}catch(e){ return []; }
+}
+
+/* ===== Meta (atas) ===== */
+function getMeta(){
+return {
+program: $("#program").value,
+tahun: $("#tahun").value,
+fasa: $("#fasa").value,
+tarikh: $("#tarikh").value,
+sekolah: $("#sekolah").value,
+kod: $("#kod").value,
+ruj: $("#ruj").value,
+pegawai: $("#pegawai").value,
+nota: $("#nota").value
+};
+}
+function setMeta(m){
+$("#program").value = m.program||"KWAMP";
+$("#tahun").value = m.tahun||new Date().getFullYear();
+$("#fasa").value = m.fasa||"";
+$("#tarikh").value = m.tarikh||"";
+$("#sekolah").value = m.sekolah||"";
+$("#kod").value = m.kod||"";
+$("#ruj").value = m.ruj||"";
+$("#pegawai").value = m.pegawai||"";
+$("#nota").value = m.nota||"";
+}
+function hydrateMeta(){
+const meta = getMeta();
+if(!meta.tahun) $("#tahun").value = new Date().getFullYear();
+render();
+}
+function syncMeta(){ save(); render(); }
+
+// mula
+render();
+</script>
+</body>
+</html>
